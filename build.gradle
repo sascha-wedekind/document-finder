@@ -22,7 +22,7 @@ ext {
     lombokVersion = '1.18.48'
     slf4jVersion = '2.0.17'
     jclOverSlf4jVersion = '2.0.17'
-    logbackVersion = '1.5.21'
+    logbackVersion = '1.6.8'
     janinoVersion = "3.1.12"
     luceneVersion = '10.6.0'
     mockitoVersion = '5.22.0'
