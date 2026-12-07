@@ -25,7 +25,7 @@ ext {
     logbackVersion = '1.6.8'
     janinoVersion = "3.1.12"
     luceneVersion = '10.6.0'
-    mockitoVersion = '5.22.0'
+    mockitoVersion = '5.25.0'
     junitVersion = '6.0.1'
     assertjVersion = '3.27.7'
     reactorVersion = '3.9.0'
