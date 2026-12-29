@@ -25,6 +25,7 @@ import org.testfx.framework.junit5.Start;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -150,7 +151,8 @@ class SearchResultTableContextMenuTest {
         Instant.now(),
         null,
         false,
-        Path.of("aParentDirectoryName_" + (i % 2), "aFileName_" + i)
+        Path.of("aParentDirectoryName_" + (i % 2), "aFileName_" + i),
+        Set.of()
       ));
 
     var directories = IntStream.range(0, numberOfDirectories)
@@ -160,7 +162,8 @@ class SearchResultTableContextMenuTest {
         Instant.now(),
         null,
         true,
-        Path.of("aParentDirectoryName", "aDirectoryName_" + i)
+        Path.of("aParentDirectoryName", "aDirectoryName_" + i),
+        Set.of()
       ));
 
     return Stream.concat(files, directories).toList();

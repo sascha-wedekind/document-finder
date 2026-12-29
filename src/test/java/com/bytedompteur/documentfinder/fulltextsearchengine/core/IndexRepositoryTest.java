@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
@@ -113,7 +114,7 @@ class IndexRepositoryTest {
     );
 
     // Act
-    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, scoreDocs.toArray(new ScoreDoc[0])));
+    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, scoreDocs.toArray(new ScoreDoc[0]), Map.of()));
 
     // Assert
     result
@@ -125,7 +126,7 @@ class IndexRepositoryTest {
   @Test
   void createSearchResultFlux_returnsEmptyFlux_whenScoreDocsIsNull() {
     // Act
-    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, null));
+    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, null, Map.of()));
 
     // Assert
     result.verifyComplete();
@@ -134,7 +135,7 @@ class IndexRepositoryTest {
   @Test
   void createSearchResultFlux_returnsEmptyFlux_whenScoreDocsIsEmpty() {
     // Act
-    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, new ScoreDoc[0]));
+    var result = StepVerifier.create(sut.createSearchResultFlux(mockedIndexSearcher, new ScoreDoc[0], Map.of()));
 
     // Assert
     result.verifyComplete();
@@ -208,7 +209,7 @@ class IndexRepositoryTest {
   }
 
   @Test
-  void findByFileNameOrContent_returnsFlux_whenIndexSearcherReturnsWithoutAnError() throws IOException {
+  void findByFileNameOrContent_stillReturnsHits_whenMatchingFieldsCannotBeRead() throws IOException {
     // Arrange
     var document1 = new Document();
     document1.add(new StringField("path", "a/b/c", Field.Store.NO));
@@ -234,6 +235,8 @@ class IndexRepositoryTest {
     Mockito
       .when(mockedIndexSearcher.search(any(), anyInt(), any(Sort.class)))
       .thenReturn(new TopFieldDocs(new TotalHits(2L, TotalHits.Relation.EQUAL_TO), scoreDocs, new SortField[0]));
+
+    Mockito.when(mockedIndexSearcher.rewrite(any())).thenThrow(new IOException("Expected exception from unit test"));
 
     Mockito
       .when(mockedIndexSearcher.getIndexReader())

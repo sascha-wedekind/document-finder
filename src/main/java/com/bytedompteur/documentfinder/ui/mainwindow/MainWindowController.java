@@ -26,7 +26,6 @@ import jakarta.inject.Named;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.time.ZoneId;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
@@ -184,11 +183,7 @@ public class MainWindowController implements FxController {
                 dateRangeFilterPopup.getSelectedTo()
             ))
             .filter(it -> it.getPath().toFile().exists()) // Exclude if file does not exist
-            .map(it -> SearchResult.build(
-                it.getPath(),
-                fileSystemAdapter.getSystemIcon(it.getPath()).map(toImageView()).orElse(null),
-                it.getFileLastUpdated().atZone(ZoneId.systemDefault()).toInstant()
-            ))
+            .map(it -> SearchResult.build(it, fileSystemAdapter.getSystemIcon(it.getPath()).map(toImageView()).orElse(null)))
             .subscribe(this::addToSearchResults);
     }
 
@@ -199,11 +194,7 @@ public class MainWindowController implements FxController {
         Platform.runLater(() -> {
             fulltextSearchService
                 .findLastUpdated()
-                .map(it -> SearchResult.build(
-                    it.getPath(),
-                    fileSystemAdapter.getSystemIcon(it.getPath()).map(toImageView()).orElse(null),
-                    it.getFileLastUpdated().atZone(ZoneId.systemDefault()).toInstant()
-                ))
+                .map(it -> SearchResult.build(it, fileSystemAdapter.getSystemIcon(it.getPath()).map(toImageView()).orElse(null)))
                 .subscribe(this::addToSearchResults);
         });
     }

@@ -1,6 +1,7 @@
 package com.bytedompteur.documentfinder.fulltextsearchengine.core;
 
 import com.bytedompteur.documentfinder.fulltextsearchengine.adapter.in.SearchResult;
+import com.bytedompteur.documentfinder.fulltextsearchengine.adapter.in.SearchResult.MatchSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
@@ -28,6 +29,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -168,7 +170,8 @@ public class IndexRepository {
         var sortFieldCreate = new SortField(CREATED_FIELD_NAME, SortField.Type.LONG, true);
         var indexSearcher = indexSearcherFactory.build();
         var docs = indexSearcher.search(query, maxResultLimit, new Sort(sortFieldUpdated, sortFieldCreate));
-        return createSearchResultFlux(indexSearcher, docs.scoreDocs)
+        var sources = MatchSources.forHits(indexSearcher, query, docs.scoreDocs);
+        return createSearchResultFlux(indexSearcher, docs.scoreDocs, sources)
             .doOnComplete(() -> closeReader(indexSearcher))
             .doOnCancel(() -> closeReader(indexSearcher));
     }
@@ -201,17 +204,18 @@ public class IndexRepository {
         return date == null ? Long.MAX_VALUE : toLuceneDate(date.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant());
     }
 
-    protected Flux<SearchResult> createSearchResultFlux(IndexSearcher indexSearcher, ScoreDoc[] scoreDocs) {
+    protected Flux<SearchResult> createSearchResultFlux(
+        IndexSearcher indexSearcher, ScoreDoc[] scoreDocs, Map<Integer, Set<MatchSource>> sources
+    ) {
         return Mono
             .justOrEmpty(scoreDocs)
             .flatMapMany(Flux::fromArray)
-            .map(it -> it.doc)
-            .map(it -> loadDocumentFromIndexSearcher(indexSearcher, it))
-            .flatMap(Mono::justOrEmpty)
-            .map(this::toSearchResult);
+            .mapNotNull(hit -> loadDocumentFromIndexSearcher(indexSearcher, hit.doc)
+                .map(document -> toSearchResult(document, sources.getOrDefault(hit.doc, Set.of())))
+                .orElse(null));
     }
 
-    private SearchResult toSearchResult(Document it) {
+    private SearchResult toSearchResult(Document it, Set<MatchSource> sources) {
         var path = Optional
             .ofNullable(it.get(PATH_FIELD_NAME))
             .map(Path::of)
@@ -234,6 +238,7 @@ public class IndexRepository {
             .path(path)
             .fileCreated(created)
             .fileLastUpdated(updated)
+            .matchSources(sources)
             .build();
     }
 

@@ -34,6 +34,8 @@ After that the application starts normally. Alternatively, choose "Done" in the 
 
 - **Full-text search** across file names and file contents, powered by Apache Lucene for indexing
   and searching, and Apache Tika for content extraction.
+- **Match indicators** show where the search matched. A tag marks the file name or a parent
+  folder, and lines of text mark the file contents. A result can show both icons.
 - **Broad file type support**, including PDF, modern and legacy Microsoft Office documents, Apple
   iWork formats and plain text files.
 - **Date filtering** — narrow results to files last modified within a preset range (today, last 7

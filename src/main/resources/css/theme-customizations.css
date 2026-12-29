@@ -8,6 +8,10 @@
     -fx-background-color: -color-bg-default;
 }
 
+#resultTable .match-icon {
+    -fx-fill: -color-accent-fg;
+}
+
 #mainWindowApplicationCenterArea {
     -fx-background-color: -color-bg-default;
     -fx-border-color: -color-border-default;

@@ -1,5 +1,6 @@
 package com.bytedompteur.documentfinder.fulltextsearchengine.core;
 
+import com.bytedompteur.documentfinder.fulltextsearchengine.adapter.in.SearchResult.MatchSource;
 import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mockito;
 import reactor.test.StepVerifier;
@@ -105,6 +107,68 @@ class IndexRepositoryIntegrationTest {
     }
 
     @Test
+    void findByFileNameOrContent_reportsMatchingFieldsForEachHit_whenMatchesSpanMultipleSegments() throws IOException {
+        // Arrange
+        when(mockedIndexSearchFactory.build()).thenAnswer(param -> new IndexSearcher(DirectoryReader.open(fsDirectory)));
+        sut.save(new FileRecord(Path.of("atlas/index.txt"), new StringReader("atlas"), Locale.ENGLISH,
+            Instant.EPOCH, Instant.ofEpochSecond(1)));
+        sut.save(new FileRecord(Path.of("files/map.txt"), new StringReader("Atlas"), Locale.GERMAN,
+            Instant.EPOCH, Instant.ofEpochSecond(2)));
+        sut.save(new FileRecord(Path.of("files/atlas-notes.txt"), new StringReader("notes"), Locale.ENGLISH,
+            Instant.EPOCH, Instant.ofEpochSecond(3)));
+
+        // Act
+        var result = StepVerifier.create(sut.findByFileNameOrContent("atlas", null, null));
+
+        // Assert
+        result
+            .assertNext(it -> assertThat(it.getMatchSources()).containsExactly(MatchSource.PATH))
+            .assertNext(it -> assertThat(it.getMatchSources()).containsExactly(MatchSource.CONTENT))
+            .assertNext(it -> assertThat(it.getMatchSources()).containsExactlyInAnyOrder(MatchSource.PATH, MatchSource.CONTENT))
+            .verifyComplete();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "path:atlas, PATH",
+        "payload_english:atlas, CONTENT",
+        "(path:atlas AND path:missing) OR payload_english:guide, CONTENT",
+        "(path:*las NOT path:missing)^2, PATH"
+    })
+    void findByFileNameOrContent_reportsOnlyContributingFields_whenBothFieldsContainTheTerm(
+        String query, MatchSource expected
+    ) throws IOException {
+        // Arrange
+        when(mockedIndexSearchFactory.build()).thenAnswer(param -> new IndexSearcher(DirectoryReader.open(fsDirectory)));
+        sut.save(new FileRecord(Path.of("files/atlas-notes.txt"), new StringReader("atlas guide"), Locale.ENGLISH,
+            Instant.EPOCH, Instant.EPOCH));
+
+        // Act
+        var result = StepVerifier.create(sut.findByFileNameOrContent(query, null, null));
+
+        // Assert
+        result.assertNext(it -> assertThat(it.getMatchSources()).containsExactly(expected)).verifyComplete();
+    }
+
+    @Test
+    void findByFileNameOrContent_reportsBothSources_whenTermsMatchAcrossFieldsWithADateFilter() throws IOException {
+        // Arrange
+        when(mockedIndexSearchFactory.build()).thenAnswer(param -> new IndexSearcher(DirectoryReader.open(fsDirectory)));
+        var date = LocalDate.of(2024, 6, 15);
+        var updated = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant();
+        sut.save(new FileRecord(Path.of("files/atlas-notes.txt"), new StringReader("travel guide"), Locale.ENGLISH,
+            updated, updated));
+
+        // Act
+        var result = StepVerifier.create(sut.findByFileNameOrContent("atl* AND \"travel guide\"", date, date));
+
+        // Assert
+        result
+            .assertNext(it -> assertThat(it.getMatchSources()).containsExactlyInAnyOrder(MatchSource.PATH, MatchSource.CONTENT))
+            .verifyComplete();
+    }
+
+    @Test
     void findLastUpdated_returnsAllDocumentsFromTheIndex_whenIndexSizeIsSmallerThanResultLimit() throws IOException {
         // Arrange
         for (int i = 1; i < 11; i++) {
@@ -119,7 +183,8 @@ class IndexRepositoryIntegrationTest {
         var firstStep = StepVerifier.create(sut.findLastUpdated());
 
         // Assert
-        firstStep.expectNextCount(10)
+        firstStep.assertNext(it -> assertThat(it.getMatchSources()).isEmpty())
+            .expectNextCount(9)
             .verifyComplete();
     }
 
@@ -358,7 +423,10 @@ class IndexRepositoryIntegrationTest {
 
         // Assert
         result
-            .assertNext(it -> assertThat(it.getPath()).isEqualTo(Path.of("/a/in-range.pdf")))
+            .assertNext(it -> {
+                assertThat(it.getPath()).isEqualTo(Path.of("/a/in-range.pdf"));
+                assertThat(it.getMatchSources()).isEmpty();
+            })
             .verifyComplete();
     }
 
